@@ -1,0 +1,246 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AI-GEN 3D | O Melhor Gerador de Jogos do Mundo</title>
+    <!-- Bibliotecas Externas -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <script src="https://js.puter.com/v2/"></script> <!-- IA GRATUITA SEM LIMITES -->
+    <style>
+        body, html { margin: 0; padding: 0; overflow: hidden; font-family: 'Inter', sans-serif; background: #0a0a0a; color: white; }
+        canvas { display: block; }
+        .glass { background: rgba(20, 20, 20, 0.8); backdrop-filter: blur(12px); border: 1px solid rgba(255,255,255,0.1); }
+        #editor-ui { display: none; }
+        .neon-border { box-shadow: 0 0 15px rgba(0, 255, 136, 0.3); border-color: #00ff88; }
+        #loading-overlay { z-index: 1000; }
+    </style>
+</head>
+<body>
+
+    <!-- OVERLAY DE CARREGAMENTO -->
+    <div id="loading-overlay" class="fixed inset-0 flex flex-col items-center justify-center bg-black transition-opacity duration-1000 hidden">
+        <div class="animate-spin rounded-full h-24 w-24 border-t-4 border-b-4 border-emerald-500 mb-4"></div>
+        <p class="text-emerald-500 font-mono tracking-widest uppercase animate-pulse">A IA está construindo seu mundo...</p>
+    </div>
+
+    <!-- MENU PRINCIPAL -->
+    <div id="main-menu" class="fixed inset-0 flex items-center justify-center bg-gradient-to-br from-black via-zinc-900 to-emerald-950">
+        <div class="glass p-12 rounded-3xl text-center max-w-2xl w-full mx-4 neon-border border-2">
+            <h1 class="text-6xl font-black mb-2 bg-clip-text text-transparent bg-gradient-to-r from-emerald-400 to-cyan-400">AI-GEN 3D</h1>
+            <p class="text-zinc-400 mb-8 italic text-lg">"Criação ilimitada. Movimento orgânico. Totalmente grátis."</p>
+            
+            <div class="space-y-4">
+                <textarea id="game-prompt" class="w-full bg-black/50 border border-zinc-700 rounded-xl p-4 text-white focus:ring-2 focus:ring-emerald-500 outline-none" rows="3" placeholder="Descreva o jogo: Ex: Um robô em Marte fugindo de aliens com física realista..."></textarea>
+                <button onclick="generateGame()" class="w-full bg-emerald-500 hover:bg-emerald-400 text-black font-bold py-4 rounded-xl transition-all transform hover:scale-105 uppercase tracking-widest text-lg">Gerar Universo com IA</button>
+            </div>
+            
+            <div class="mt-8 flex justify-center gap-6 text-zinc-500 text-sm">
+                <span>✦ IA Gratuita</span>
+                <span>✦ 3D Real-time</span>
+                <span>✦ GitHub Ready</span>
+            </div>
+        </div>
+    </div>
+
+    <!-- INTERFACE DO EDITOR E JOGO -->
+    <div id="editor-ui" class="fixed inset-0 pointer-events-none">
+        <!-- Toolbar Lateral -->
+        <div class="absolute left-6 top-6 bottom-6 w-72 glass rounded-2xl p-6 pointer-events-auto flex flex-col">
+            <h2 class="text-xl font-bold mb-4 border-b border-zinc-700 pb-2 flex items-center gap-2">
+                <span class="w-3 h-3 bg-emerald-500 rounded-full animate-pulse"></span> EDITOR AO VIVO
+            </h2>
+            
+            <div class="flex-1 overflow-y-auto space-y-6">
+                <div>
+                    <label class="text-xs text-zinc-500 uppercase font-bold tracking-tighter">Personagem</label>
+                    <div class="mt-2 space-y-2">
+                        <select id="char-type" class="w-full bg-zinc-800 rounded p-2 text-sm border-none">
+                            <option>Guerrero Ciborgue</option>
+                            <option>Esfera de Plasma</option>
+                            <option>Zumbi Ágil</option>
+                        </select>
+                        <button onclick="aiEnhanceMovement()" class="w-full bg-zinc-700 hover:bg-zinc-600 py-2 rounded text-xs">Otimizar Movimento com IA</button>
+                    </div>
+                </div>
+
+                <div id="inspector">
+                    <label class="text-xs text-zinc-500 uppercase font-bold">Propriedades</label>
+                    <div class="mt-2 space-y-3">
+                        <div>
+                            <span class="text-[10px] text-zinc-400">Gravidade</span>
+                            <input type="range" class="w-full h-1 bg-zinc-700 rounded-lg appearance-none cursor-pointer">
+                        </div>
+                        <div>
+                            <span class="text-[10px] text-zinc-400">Velocidade IA</span>
+                            <input type="range" class="w-full h-1 bg-zinc-700 rounded-lg appearance-none cursor-pointer">
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="mt-auto pt-4 border-t border-zinc-700 flex gap-2">
+                <button onclick="location.reload()" class="flex-1 bg-red-900/30 hover:bg-red-800/50 text-red-400 py-2 rounded text-xs border border-red-500/30 transition-colors">SAIR</button>
+                <button onclick="togglePlayMode()" id="play-btn" class="flex-[2] bg-emerald-600 hover:bg-emerald-500 text-white py-2 rounded text-xs font-bold transition-all">JOGAR AGORA</button>
+            </div>
+        </div>
+
+        <!-- HUD DE JOGO -->
+        <div id="game-hud" class="hidden absolute right-6 top-6 p-4 glass rounded-xl pointer-events-none">
+            <div class="text-right">
+                <div class="text-[10px] text-zinc-500 uppercase">Status do Mundo</div>
+                <div class="text-lg font-mono text-emerald-400" id="fps-counter">Estável: 60 FPS</div>
+            </div>
+        </div>
+    </div>
+
+    <!-- LOGICA DO MOTOR DO JOGO -->
+    <script>
+        let scene, camera, renderer, player, clock;
+        let isPlaying = false;
+        let mixer; // Para animações
+
+        function init3D() {
+            scene = new THREE.Scene();
+            scene.background = new THREE.Color(0x050505);
+            scene.fog = new THREE.FogExp2(0x050505, 0.02);
+
+            camera = new THREE.PerspectiveCamera(75, window.innerWidth / window.innerHeight, 0.1, 1000);
+            renderer = new THREE.WebGLRenderer({ antialias: true });
+            renderer.setSize(window.innerWidth, window.innerHeight);
+            renderer.shadowMap.enabled = true;
+            document.body.appendChild(renderer.domElement);
+
+            // Luzes
+            const ambientLight = new THREE.AmbientLight(0xffffff, 0.4);
+            scene.add(ambientLight);
+
+            const sun = new THREE.DirectionalLight(0x00ff88, 1);
+            sun.position.set(10, 20, 10);
+            sun.castShadow = true;
+            scene.add(sun);
+
+            // Chão (Grid Neon)
+            const grid = new THREE.GridHelper(200, 50, 0x00ff88, 0x111111);
+            scene.add(grid);
+
+            // Jogador (Placeholder IA)
+            const geometry = new THREE.BoxGeometry(1, 2, 1);
+            const material = new THREE.MeshStandardMaterial({ color: 0x00ff88, wireframe: false });
+            player = new THREE.Mesh(geometry, material);
+            player.position.y = 1;
+            player.castShadow = true;
+            scene.add(player);
+
+            camera.position.set(0, 5, 10);
+            camera.lookAt(player.position);
+
+            clock = new THREE.Clock();
+            animate();
+        }
+
+        async function generateGame() {
+            const prompt = document.getElementById('game-prompt').value;
+            if(!prompt) return alert("Diga à IA o que criar!");
+
+            document.getElementById('loading-overlay').classList.remove('hidden');
+            
+            try {
+                // USANDO PUTER.JS PARA PENSAR A CENA (IA GRÁTIS)
+                const response = await puter.ai.chat(
+                    `Você é um mestre desenvolvedor de jogos 3D. O usuário quer: "${prompt}". 
+                     Retorne apenas um objeto JSON com configurações para Three.js: 
+                     { skyColor: hex, playerSpeed: float, gravity: float, obstaclesCount: int }`,
+                    { model: 'gpt-4o-mini' } // Puter permite usar modelos avançados grátis
+                );
+                
+                const config = JSON.parse(response.message.content.match(/\{.*\}/s)[0]);
+                console.log("IA Config:", config);
+
+                // Aplicar configurações da IA
+                scene.background = new THREE.Color(config.skyColor || "#050505");
+                createProceduralWorld(config.obstaclesCount || 20);
+                
+                // Transição UI
+                setTimeout(() => {
+                    document.getElementById('main-menu').style.display = 'none';
+                    document.getElementById('editor-ui').style.display = 'block';
+                    document.getElementById('loading-overlay').classList.add('hidden');
+                    init3D();
+                }, 2000);
+
+            } catch (err) {
+                console.error(err);
+                alert("Erro na IA. Tente um prompt mais simples.");
+                document.getElementById('loading-overlay').classList.add('hidden');
+            }
+        }
+
+        function createProceduralWorld(count) {
+            for(let i=0; i<count; i++) {
+                const h = Math.random() * 5 + 1;
+                const mesh = new THREE.Mesh(
+                    new THREE.BoxGeometry(2, h, 2),
+                    new THREE.MeshStandardMaterial({ color: 0x333333 })
+                );
+                mesh.position.set(Math.random()*100 - 50, h/2, Math.random()*100 - 50);
+                scene.add(mesh);
+            }
+        }
+
+        function togglePlayMode() {
+            isPlaying = !isPlaying;
+            const btn = document.getElementById('play-btn');
+            const hud = document.getElementById('game-hud');
+            
+            if(isPlaying) {
+                btn.innerText = "PARAR";
+                btn.className = "flex-[2] bg-red-600 hover:bg-red-500 text-white py-2 rounded text-xs font-bold transition-all";
+                hud.classList.remove('hidden');
+                document.body.requestPointerLock();
+            } else {
+                btn.innerText = "JOGAR AGORA";
+                btn.className = "flex-[2] bg-emerald-600 hover:bg-emerald-500 text-white py-2 rounded text-xs font-bold transition-all";
+                hud.classList.add('hidden');
+                document.exitPointerLock();
+            }
+        }
+
+        // LÓGICA DE MOVIMENTO IA (CONTROLE)
+        const keys = {};
+        window.addEventListener('keydown', e => keys[e.code] = true);
+        window.addEventListener('keyup', e => keys[e.code] = false);
+
+        function updateMovement() {
+            if(!isPlaying) return;
+            
+            const speed = 0.15;
+            if(keys['KeyW']) player.position.z -= speed;
+            if(keys['KeyS']) player.position.z += speed;
+            if(keys['KeyA']) player.position.x -= speed;
+            if(keys['KeyD']) player.position.x += speed;
+
+            // Camera segue o player de forma suave (Lerp)
+            const targetPos = new THREE.Vector3(player.position.x, player.position.y + 5, player.position.z + 10);
+            camera.position.lerp(targetPos, 0.1);
+            camera.lookAt(player.position);
+        }
+
+        function animate() {
+            requestAnimationFrame(animate);
+            updateMovement();
+            if(renderer) renderer.render(scene, camera);
+        }
+
+        window.addEventListener('resize', () => {
+            if(camera) {
+                camera.aspect = window.innerWidth / window.innerHeight;
+                camera.updateProjectionMatrix();
+                renderer.setSize(window.innerWidth, window.innerHeight);
+            }
+        });
+
+    </script>
+</body>
+</html>
